@@ -3,7 +3,9 @@ const $=s=>document.querySelector(s),num=n=>n.toLocaleString('fa-IR')
 const make=(parent,tag,text='',cls='')=>{const e=document.createElement(tag);e.textContent=text;e.className=cls;parent.append(e);return e}
 const says={ready:'آماده',queued:'در صف',paused:'متوقف',work:'در حال کار',rest:'استراحت',error:'خطا',wait:'منتظر تأیید شما'}
 const small=matchMedia('(max-width:760px)').matches
-let api,people=[],rooms=[],places=[],at=0,sharp=Math.min(2.25,devicePixelRatio||1),low=0,moved=0,stamp='',chosen=false
+// وضوح همیشه برابر خود صفحهٔ گوشی است؛ اگر گوشی کم بیاورد، فقط حرکت آرام‌تر می‌شود
+const full=()=>Math.min(3.5,Math.max(2,devicePixelRatio||1))
+let api,people=[],rooms=[],places=[],at=0,low=0,rest=30,moved=0,stamp='',chosen=false
 const bar=document.createElement('div');bar.id='pocket'
 const chips=make(bar,'div','','spots'),cards=make(bar,'div','','crew')
 const members=i=>i<8?people.filter(p=>p.room===i):i===8?people.filter(p=>p.status==='rest'):people.filter(p=>p.manager)
@@ -26,7 +28,8 @@ function go(i){at=i;moved=performance.now()+1500;const p=places[i];if(p)api.sim.
 window.pocket={
  start(a){
   api=a;document.body.classList.add('pocket');$('main').after(bar);bar.after($('nav'))
-  new ResizeObserver(()=>{if($('main').clientHeight){api.sim.resize(false,sharp);if(places.length)go(at)}}).observe($('main'))
+  a.view.addEventListener('pointerdown',()=>moved=0)
+  new ResizeObserver(()=>{if($('main').clientHeight){api.sim.resize(false,full());if(places.length)go(at)}}).observe($('main'))
  },
  update(list,all,data){
   people=list;rooms=all
@@ -42,6 +45,7 @@ window.pocket={
   const best=places.map((p,i)=>{const [a,b]=api.sim.project(p.x,1.5,p.z);return [Math.hypot(a-x,b-y),i]}).sort((a,b)=>a[0]-b[0])[0][1]
   if(best!==at){at=best;show()}
  },
- // فقط اگر گوشی کم بیاورد، وضوح کمی پایین می‌آید
- speed(fps){low=fps<14?low+1:0;if(low>=4&&sharp>1.3){low=0;sharp=Math.max(1.3,sharp*.8);api.sim.resize(false,sharp)}}
+ speed(fps){low=fps<16?low+1:0;if(low>=5)rest=60},
+ get rest(){return rest},
+ whole(){moved=Infinity;api.sim.focus()}
 }

@@ -159,6 +159,7 @@ function updateTags(){
   const cityLabel=tag.cls.startsWith('place ')
   if(cityLabel!==(zoom<.69)&&!speech){if(!el.hidden)el.hidden=true;continue}
   if(!speech&&!cityLabel&&(zoom<.74||tag.cls==='tag'&&zoom>=1.6)){if(!el.hidden)el.hidden=true;continue}
+  if(pocket&&p&&!speech&&zoom<1.6){if(!el.hidden)el.hidden=true;continue}
   if(p){
    x=p.x;y=p.head+.32;z=p.z
    const short=p.name.split(' ')[0].slice(0,9)
@@ -193,7 +194,7 @@ export function renderedFrames(){return rendered}
 let raf,last=0,start=0,frames=0
 function animate(now){
  if(document.hidden)return
- if(now-last>=(eco?54:pocket?30:0)){
+ if(now-last>=(eco?54:pocket?pocket.rest:0)){
   last=now;frame=sim.render(now/1000,people);rendered++;updateTags();pocket?.frame(now)
   if(!start)start=now
   if(now-start>=1000){fps=Math.round(frames*1000/(now-start));frames=0;start=now
@@ -259,7 +260,7 @@ map.onclick=e=>{
 const controls=$('#controls')
 button(controls,icon(8),()=>sim.magnify(.8),'دور کردن')
 button(controls,icon(9),()=>sim.magnify(1.25),'نزدیک کردن')
-button(controls,icon(0)+'نمای کل',reset,'نمای کل')
+button(controls,icon(0)+'نمای کل',()=>pocket?pocket.whole():reset(),'نمای کل')
 button(controls,icon(0)+'نمای شهر',()=>{reset();sim.focus(0,0,.24)},'نمای شهر','cityBtn')
 button(controls,icon(10),async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{fail('نمای تمام‌صفحه در دسترس نیست.')}},'تمام‌صفحه')
 window.onkeydown=e=>{if(e.key==='Escape')reset()}

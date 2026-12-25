@@ -72,6 +72,7 @@ function open(){
  make(box,'p','اطلاعات فقط روی همین گوشی است. اگر حافظهٔ مرورگر را پاک کنید از بین می‌رود؛ هر چند وقت یک بار پشتیبان بگیرید. فایل پشتیبان کلید ندارد.','sub')
  const w=act(box,'',()=>{awake=!awake;try{localStorage.setItem('holding-awake',awake?'1':'0')}catch{}name();light()}),name=()=>w.textContent='روشن ماندن صفحه هنگام کار: '+(awake?'روشن':'خاموش');name()
  make(box,'p','کارمندها تا وقتی این صفحه باز است کار می‌کنند. با بستن برنامه یا رفتن به برنامهٔ دیگر، کار می‌ایستد و دفعهٔ بعد از همان‌جا ادامه پیدا می‌کند. ساخت صدا و ویدیو فقط روی کامپیوتر است؛ متن و کاور روی گوشی هم ساخته می‌شود.','sub')
+ const v=$('#view');make(box,'p','نسخهٔ ۳ · وضوح تصویر '+v.width+' در '+v.height+' · صفحهٔ گوشی '+Math.round(innerWidth*devicePixelRatio),'sub')
  if(!box.open)box.showModal()
 }
 addEventListener('account',()=>top('صدای گوینده و ساخت ویدیو فقط در نسخهٔ کامپیوتر کار می‌کند.'))

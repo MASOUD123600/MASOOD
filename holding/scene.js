@@ -14,7 +14,7 @@ export function office(canvas){
  camera.position.set(Q*C*220,S*220,Q*C*220);camera.lookAt(0,0,0)
  const sun=new T.DirectionalLight(0xfff4ea,2.1);sun.position.set(4,10,6)
  scene.add(sun,new T.HemisphereLight(0xf5f9ff,0xa7abdf,1.8))
- const box=new T.BoxGeometry(),ball=new T.SphereGeometry(.5,...(PHONE?[22,15]:[12,8])),cyl=new T.CylinderGeometry(.5,.5,1,24)
+ const box=new T.BoxGeometry(),ball=new T.SphereGeometry(.5,...(PHONE?[28,20]:[12,8])),cyl=new T.CylinderGeometry(.5,.5,1,PHONE?40:24)
  const solid=new T.MeshLambertMaterial(),bright=new T.MeshBasicMaterial()
  const batches=new Map(),tmp=new T.Object3D(),color=new T.Color()
  let dynamic=false,district=''
@@ -176,7 +176,7 @@ export function office(canvas){
   const lane=x<0?-5:5
   return [[x+a,z+b-.69],[x,z+b-.69],[x,z+5],[lane,z+5],[lane,5],[5,5]]
  }
- const halo=new T.TorusGeometry(.86,.053,4,24)
+ const halo=new T.TorusGeometry(.86,.053,PHONE?8:4,PHONE?56:24)
  const seen=new Set(),pending=[]
  let meeting
  function receive(m){
@@ -442,7 +442,7 @@ export function office(canvas){
  function resize(low,ratio=sharp){
   eco=low;sharp=ratio;width=canvas.clientWidth;height=canvas.clientHeight
   scale=Math.min((width-28)/39,Math.max(100,height-58)/21.5)
-  renderer.setPixelRatio(Math.min(eco?PHONE?1.2:.7:sharp,devicePixelRatio))
+  renderer.setPixelRatio(PHONE?Math.min(sharp,Math.max(2,devicePixelRatio)):Math.min(eco?.7:sharp,devicePixelRatio))
   renderer.setSize(width,height,false)
  }
  resize(false)
