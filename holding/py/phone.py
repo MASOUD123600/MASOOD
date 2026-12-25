@@ -3,7 +3,7 @@ import json,re,sqlite3,time
 from pathlib import Path
 import js
 from pyodide.ffi import run_sync,can_run_sync
-import engine,web,studio,agent,office
+import engine,web,studio,agent,office,carry
 from engine import Problem
 from store import Store
 
@@ -114,3 +114,14 @@ def check(path):
             if db.execute('PRAGMA quick_check').fetchone()[0]!='ok':return False
             return {'staff','jobs','skills','goals'}<={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     except sqlite3.Error:return False
+
+def adopt(path):
+    """پشتیبان کامپیوتر هم پذیرفته می‌شود؛ خودکارهایش متوقف می‌آیند. پشتیبان خود گوشی دست نمی‌خورد."""
+    if not check(path):return False
+    db=sqlite3.connect(path)
+    try:
+        db.execute('PRAGMA journal_mode=DELETE');db.executescript(agent.SCHEMA if hasattr(agent,'SCHEMA') else 'CREATE TABLE IF NOT EXISTS locks(tool TEXT PRIMARY KEY);')
+        if not db.execute("SELECT 1 FROM locks WHERE tool='voice'").fetchone():carry.tidy(db);db.commit();db.execute('VACUUM')
+        return True
+    except sqlite3.Error:return False
+    finally:db.close()

@@ -1,0 +1,29 @@
+html[data-phone]{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+body.pocket{padding-top:env(safe-area-inset-top)}
+.pocket header{height:56px;flex-wrap:nowrap;justify-content:space-between;padding:0 14px}
+.pocket header strong{font-size:17px}.pocket header small,.pocket>section{display:none}
+.pocket header .account{padding:9px 14px;font-size:14px}
+.pocket nav{order:0;flex:none;width:100%;height:calc(64px + env(safe-area-inset-bottom));padding:4px 6px env(safe-area-inset-bottom);gap:2px;justify-content:start;overflow-x:auto;scrollbar-width:none;background:#0d101c;border-top:1px solid var(--line)}
+.pocket nav button{flex:0 0 19.2%;flex-direction:column;gap:4px;font-size:12px;padding:7px 2px;border-color:transparent}.pocket nav button svg{display:block;width:23px;height:23px}
+.pocket nav button:nth-child(6){order:2}.pocket nav button:nth-child(7){order:2}.pocket nav button:nth-child(1){order:0}.pocket nav button:nth-child(2){order:1}
+.pocket nav button:nth-child(4){order:3}.pocket nav button:nth-child(3),.pocket nav button:nth-child(5),.pocket nav button:nth-child(n+8){order:4}
+.pocket nav::-webkit-scrollbar,#pocket div::-webkit-scrollbar{display:none}
+.pocket #map{display:none}.pocket #controls{top:10px;bottom:auto;left:10px;flex-direction:column}.pocket #controls button{font-size:0;gap:0;padding:9px;min-width:42px;min-height:42px}.pocket #controls svg{width:21px;height:21px}
+.pocket #controls button:nth-child(n+3){display:none}
+.pocket .flag{font-size:13px;padding:3px 10px;background:#0c1121e6}.pocket .flag.speech{font-size:14px;max-width:270px}.pocket .place{font-size:13px;padding:4px 10px}
+#pocket{flex:none;background:#0d101c;border-top:1px solid var(--line);padding:10px 0}
+#pocket .spots,#pocket .crew{display:flex;gap:8px;overflow-x:auto;padding:0 12px;scrollbar-width:none}
+#pocket .spots{margin-bottom:10px}#pocket .spots button{flex:none;border:1px solid #333c56;border-radius:20px;padding:7px 14px;font-size:13px;color:#c9d1e4}
+#pocket .spots .on{color:var(--c);border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent);font-weight:700}
+#pocket .mate{flex:0 0 auto;width:min(236px,68vw);min-height:78px;justify-content:start;text-align:right;gap:11px;padding:10px 12px;border-radius:15px;background:#161c2e;border:1px solid color-mix(in srgb,var(--c) 38%,#20273b)}
+#pocket .mate i{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;font:bold 21px v;color:#10141f;background:var(--c)}
+#pocket .mate div{min-width:0;line-height:1.55}#pocket .mate b,#pocket .mate span,#pocket .mate em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pocket .mate b{color:#fff;font-size:15px}#pocket .mate span{font-size:12px;color:#aab4ca}#pocket .mate em{font:12px v;color:#7fe0b8}
+#pocket .mate.wait em,#pocket .mate.queued em{color:#ffce72}#pocket .mate.error em{color:#ff8790}#pocket .mate.rest em,#pocket .mate.paused em{color:#8f98b0}
+#pocket .add{--c:#ffce72;width:auto;padding:0 20px;color:var(--gold);background:none;border-style:dashed}#pocket p{color:var(--dim);margin:auto 0;min-width:180px;font-size:13px;line-height:1.9}
+.pocket aside,.pocket aside.wide,.pocket aside.medium{position:fixed;inset:0;width:100%;border:0;border-radius:0;z-index:8;padding:16px 14px calc(24px + env(safe-area-inset-bottom))}
+.pocket aside h2{font-size:20px}.pocket aside p{font-size:14.5px}.pocket aside .sub{font-size:13px}.pocket aside .close{padding:11px;background:#1b2235}.pocket aside .close svg{width:22px;height:22px}
+.pocket aside button{font-size:14.5px;min-height:44px}.pocket aside button.knob,.pocket aside button.chip{min-height:0}.pocket input,.pocket textarea,.pocket select{font-size:16px}
+.pocket #notice{width:min(300px,86%);text-align:center;line-height:2}.pocket #toast,.pocket #hint{bottom:84px;width:max-content;max-width:90vw;z-index:12}
+.pocket.flat main{flex:none;height:0}.pocket.flat #pocket{flex:1;overflow:auto}.pocket.flat .spots{display:none!important}.pocket.flat .crew{flex-direction:column}.pocket.flat #pocket .mate{width:100%}
+.pocket:has(aside:not([hidden])) #controls{display:none}

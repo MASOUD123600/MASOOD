@@ -1,8 +1,9 @@
 // هستهٔ دفتر اینجا اجرا می‌شود تا صفحه روان بماند
 const CDN='https://cdn.jsdelivr.net/pyodide/v0.29.0/full/'
-const MODULES=['catalog','engine','team','grow','agent','library','word','web','studio','ready','store','office','phone']
+const MODULES=['catalog','engine','team','grow','agent','library','word','web','studio','ready','store','office','carry','phone']
 const STACK='Suspending' in WebAssembly&&'promising' in WebAssembly
-let py,P,key='',base,busy=false
+let py,P,key='',base,busy=false,gone=false,release
+const me=Date.now()+'-'+Math.random()
 const box=()=>new Promise((ok,no)=>{const r=indexedDB.open('holding-maleki',1);r.onupgradeneeded=()=>r.result.createObjectStore('all');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})
 const tx=async(mode,fn)=>{base??=await box();return new Promise((ok,no)=>{const t=base.transaction('all',mode),r=fn(t.objectStore('all'));t.oncomplete=()=>ok(r?.result);t.onerror=t.onabort=()=>no(t.error)})}
 const get=k=>tx('readonly',s=>s.get(k)),put=(k,v)=>tx('readwrite',s=>s.put(v,k))
@@ -26,9 +27,25 @@ self.pause=ms=>new Promise(r=>setTimeout(r,ms))
 const note=s=>postMessage({engine:s===200?'ok':s===401?'key':s===403?'place':s===429?'full':s===0?'net':'bad'})
 
 let saving=Promise.resolve()
-const save=()=>saving=saving.then(()=>put('office',py.FS.readFile('/office/office.sqlite3'))).catch(()=>postMessage({trouble:'ذخیره روی گوشی انجام نشد. جای خالی گوشی را بررسی کنید و از دفتر پشتیبان بگیرید.'}))
+// پنجره‌ای که دفتر را تحویل داده، دیگر چیزی روی اطلاعات تازه نمی‌نویسد
+const write=data=>tx('readwrite',s=>{const r=s.get('owner');r.onsuccess=()=>{if(r.result===me)s.put(data,'office');else leave()};return r})
+const save=()=>saving=saving.then(()=>gone?0:write(py.FS.readFile('/office/office.sqlite3'))).catch(()=>postMessage({trouble:'ذخیره روی گوشی انجام نشد. جای خالی گوشی را بررسی کنید و از دفتر پشتیبان بگیرید.'}))
 const list=p=>{const a=p.toJs();p.destroy();return a}
 
+function leave(){if(gone)return;gone=true;release?.();postMessage({moved:1})}
+const line=self.BroadcastChannel?new BroadcastChannel('holding-maleki'):null
+if(line)line.onmessage=async e=>{if(e.data!==me&&!gone){await saving;leave()}}
+// همیشه تازه‌ترین پنجره کار می‌کند: اول مؤدبانه تحویل می‌گیرد، و اگر پنجرهٔ قبلی خواب بود خودش برمی‌دارد
+async function claim(){
+ if(navigator.locks){
+  const hold=o=>new Promise((ok,no)=>navigator.locks.request('holding-maleki',o,l=>{if(!l)return no();ok();return new Promise(r=>release=r)}).catch(e=>{no(e);if(release)leave()}))
+  try{await hold({ifAvailable:true})}catch{
+   line?.postMessage(me)
+   try{await hold({signal:AbortSignal.timeout(2500)})}catch{await hold({steal:true})}
+  }
+ }
+ await put('owner',me)
+}
 async function draw(){
  for(const d of JSON.parse(P.drawn())){
   const w=1080,h=1920,c=new OffscreenCanvas(w,h),x=c.getContext('2d'),tint='#'+d.color
@@ -49,7 +66,7 @@ async function draw(){
 }
 async function loop(){
  let last=0
- for(;;){
+ while(!gone){
   let worked=false
   try{
    if(key&&!busy){
@@ -87,13 +104,12 @@ const ops={
  async import(file){
   if(file.size>80e6)throw Error('این فایل خیلی بزرگ است.')
   const d=new Uint8Array(await file.arrayBuffer());py.FS.writeFile('/check',d)
-  if(!P.check('/check'))throw Error('این فایل، دفتر هولدینگ مالکی نیست یا خراب است.')
-  busy=true;await saving;await put('before-import',py.FS.readFile('/office/office.sqlite3'));await put('office',d);return [200,'']
+  if(!P.adopt('/check'))throw Error('این فایل، دفتر هولدینگ مالکی نیست یا خراب است.')
+  busy=true;await saving;await put('before-import',py.FS.readFile('/office/office.sqlite3'));await put('office',py.FS.readFile('/check'));return [200,'']
  }}
 const start=(async()=>{
  // دو پنجرهٔ هم‌زمان اطلاعات هم را پاک می‌کنند
- const alone=await new Promise(ok=>{if(!navigator.locks)return ok(true);navigator.locks.request('holding-maleki',{ifAvailable:true},l=>{ok(!!l);return l?new Promise(()=>{}):undefined})})
- if(!alone)throw Error('دفتر در یک پنجرهٔ دیگر باز است. آن را ببندید و این صفحه را تازه کنید.')
+ await claim()
  key=await get('key')||''
  postMessage({loading:'در حال آماده کردن دفتر روی گوشی… بار اول کمی طول می‌کشد.'})
  importScripts(CDN+'pyodide.js')

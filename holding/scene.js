@@ -1,4 +1,5 @@
 import * as T from './three.mjs'
+const PHONE=document.documentElement.hasAttribute('data-phone')
 const Q=Math.SQRT1_2, S=.455, C=Math.sqrt(1-S*S), pi=Math.PI
 export const uv=(x,y,z)=>[(x-z)*Q,(x+z)*Q*S-y*C]
 const coords=[[-10,-10],[0,-10],[10,-10],[10,0],[10,10],[0,10],[-10,10],[-10,0]]
@@ -13,7 +14,7 @@ export function office(canvas){
  camera.position.set(Q*C*220,S*220,Q*C*220);camera.lookAt(0,0,0)
  const sun=new T.DirectionalLight(0xfff4ea,2.1);sun.position.set(4,10,6)
  scene.add(sun,new T.HemisphereLight(0xf5f9ff,0xa7abdf,1.8))
- const box=new T.BoxGeometry(),ball=new T.SphereGeometry(.5,12,8),cyl=new T.CylinderGeometry(.5,.5,1,24)
+ const box=new T.BoxGeometry(),ball=new T.SphereGeometry(.5,...(PHONE?[22,15]:[12,8])),cyl=new T.CylinderGeometry(.5,.5,1,24)
  const solid=new T.MeshLambertMaterial(),bright=new T.MeshBasicMaterial()
  const batches=new Map(),tmp=new T.Object3D(),color=new T.Color()
  let dynamic=false,district=''
@@ -437,11 +438,11 @@ export function office(canvas){
   }
   district=''
  }
- let width,height,scale,u=0,v=-1.52,zoom=1,tu=0,tv=-1.52,tz=1,eco=false
- function resize(low){
-  eco=low;width=canvas.clientWidth;height=canvas.clientHeight
+ let width,height,scale,u=0,v=-1.52,zoom=1,tu=0,tv=-1.52,tz=1,eco=false,sharp=1.15
+ function resize(low,ratio=sharp){
+  eco=low;sharp=ratio;width=canvas.clientWidth;height=canvas.clientHeight
   scale=Math.min((width-28)/39,Math.max(100,height-58)/21.5)
-  renderer.setPixelRatio(eco?.7:Math.min(1.15,devicePixelRatio))
+  renderer.setPixelRatio(Math.min(eco?PHONE?1.2:.7:sharp,devicePixelRatio))
   renderer.setSize(width,height,false)
  }
  resize(false)
@@ -452,9 +453,12 @@ export function office(canvas){
   tz=Math.min(1,Math.max(.35,(width-side-32)/(scale*39)))
   tu=side/(scale*tz*2);tv=-1.52
  }
- function magnify(k,x=width/2,y=height/2){
-  const next=T.MathUtils.clamp(k*tz,.22,5)
+ // جا دادن چند واحد از صحنه در عرض صفحه
+ function fit(x,z,units){tz=width/(units*scale);[tu,tv]=uv(x,0,z);tv-=1.35}
+ function magnify(k,x=width/2,y=height/2,now=false){
+  const next=T.MathUtils.clamp(k*tz,.22,PHONE?9:5)
   tu+=(x-width/2)*(1/tz-1/next)/scale;tv+=(y-height/2)*(1/tz-1/next)/scale;tz=next
+  if(now){zoom=tz;u=tu;v=tv}
  }
  function drag(dx,dy){tu=u-=dx/(scale*zoom);tv=v-=dy/(scale*zoom)}
  function project(x,y,z){
@@ -495,6 +499,6 @@ export function office(canvas){
   renderer.render(scene,camera)
   return {u,v,w,h,zoom,unit:scale*zoom}
  }
- return {projects,receive,overview,events,resize,focus,drag,magnify,project,render}
+ return {projects,receive,overview,fit,events,resize,focus,drag,magnify,project,render}
 }
 

@@ -46,6 +46,7 @@ def snapshot(path, count):
                     people=[dict(r) for r in db.execute('SELECT * FROM demo_people ORDER BY id LIMIT ?', (count,))])
 
 class Handler(BaseHTTPRequestHandler):
+    mine=True  # دفتر شخصی روی همین کامپیوتر
     def log_message(self,*args):
         pass
 
@@ -171,6 +172,13 @@ class Handler(BaseHTTPRequestHandler):
                     except Exception:
                         file.unlink(missing_ok=True);raise Problem('سرویس صدا جواب نداد. اتصال را بررسی کنید.') from None
                 return self.reply(200,json.dumps({'name':file.name}),'application/json')
+            if isinstance(data,dict) and data.get('op')=='carry':
+                if not self.mine:raise Problem('این کار فقط در دفتر شخصی انجام می‌شود.')
+                import carry
+                try:file=carry.carry(self.server.store.path,carry.desktop()/'دفتر-گوشی.daftar')
+                except (OSError,sqlite3.Error):raise Problem('فایل گوشی ساخته نشد. جای خالی کامپیوتر را بررسی کنید.') from None
+                subprocess.Popen('explorer /select,"%s"'%file)
+                return self.reply(200,'{}','application/json')
             if isinstance(data,dict) and data.get('op')=='quit':
                 self.server.quit=True
                 return self.reply(200,'{}','application/json')

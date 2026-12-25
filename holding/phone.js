@@ -1,6 +1,6 @@
 // پل بین صفحه‌های دفتر و هسته‌ای که داخل گوشی اجرا می‌شود
 const $=s=>document.querySelector(s),worker=new Worker('worker.js'),waits=new Map(),blobs=new Map()
-let n=0,engine='',awake=true,lock=null,working=false,ready=false
+let n=0,engine='',moved=false,awake=true,lock=null,working=false,ready=false
 try{awake=localStorage.getItem('holding-awake')!=='0'}catch{}
 const call=(op,arg)=>new Promise(ok=>{waits.set(++n,ok);worker.postMessage({id:n,op,arg})})
 const make=(parent,tag,text='',cls='')=>{const e=document.createElement(tag);e.textContent=text;e.className=cls;parent.append(e);return e}
@@ -18,6 +18,11 @@ worker.onmessage=({data:d})=>{
  if(d.trouble)top(d.trouble)
  if(d.loading)$('#notice').textContent=d.loading
  if(d.ready){ready=true;call('key').then(([,k])=>{keyed=!!k;top();if(!keyed)open()})}
+ if(d.moved){
+  moved=true;working=false;light();box.replaceChildren();make(box,'h2','دفتر در پنجرهٔ دیگری باز شد')
+  make(box,'p','برای این‌که اطلاعات قاطی نشود، دفتر فقط در یک پنجره کار می‌کند.');act(box,'ادامه در همین پنجره',()=>location.reload(),'primary')
+  box.oncancel=e=>e.preventDefault();if(!box.open)box.showModal()
+ }
  if(d.fatal){$('#notice').hidden=false;$('#notice').textContent=d.fatal}
  if(d.raw)console.warn(d.raw)
 }
@@ -32,6 +37,7 @@ async function covers(text){
 const net=window.fetch.bind(window)
 window.fetch=async(path,o={})=>{
  if(typeof path!=='string'||!/^\/(state|catalog|api|upload)$/.test(path))return net(path,o)
+ if(moved)return new Promise(()=>{})
  if(path==='/api'&&JSON.parse(o.body).op==='backup'){await save();return new Response('{}')}
  const r=await (path==='/upload'?call('upload',{file:o.body,who:+o.headers['X-Staff']}):path==='/api'?call('api',o.body):call(path.slice(1)))
  if(path==='/state'&&r[0]===200)await covers(r[1])
@@ -58,7 +64,7 @@ function open(){
   if(c===200){engine='';top();open();say('✓ کلید درست است. کارمندها آمادهٔ کارند.')}else{if(c===401)keyed=false;say(words[c===401?'key':c===403?'place':c===0?'net':'bad'])}
  },'primary')
  if(keyed)act(box,'پاک کردن کلید از این گوشی',async()=>{await call('key','');keyed=false;top();open()},'danger')
- make(box,'h3','آوردن دفتر از کامپیوتر');make(box,'p','فایل دفتر را انتخاب کنید تا کارمندها، حافظه و کارها به این گوشی بیایند. دفتر فعلی این گوشی جایگزین می‌شود.')
+ make(box,'h3','آوردن دفتر از کامپیوتر');make(box,'p','روی کامپیوتر، در «تنظیمات» دفتر، دکمهٔ «ساخت فایل برای گوشی» را بزنید. فایل «دفتر-گوشی» روی دسکتاپ ساخته می‌شود؛ آن را به گوشی بفرستید و این‌جا انتخابش کنید. دفتر فعلی این گوشی جایگزین می‌شود.')
  const pick=make(box,'input');pick.type='file';pick.hidden=true;let sure=false
  const b=act(box,'انتخاب فایل دفتر',()=>pick.click(),'primary')
  pick.onchange=async()=>{if(!pick.files[0])return;b.disabled=true;say('در حال آوردن دفتر…');const [c,t]=await call('import',pick.files[0]);if(c===200)location.reload();else{say(t);b.disabled=false}}

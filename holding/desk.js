@@ -322,6 +322,10 @@ export function backup(){
  const label=()=>keep.textContent='ادامهٔ کار با پنجرهٔ بسته · '+(state.settings.keep?'روشن':'خاموش');label()
  if(!hosted)btn(box,'خاموش کردن کامل دفتر',async()=>{if(await ask('دفتر خاموش شود؟ تا باز کردن دوباره، کار خودکار انجام نمی‌شود.')){await change({op:'quit'}).catch(()=>{});window.close()}},'danger')
  btn(box,'پشتیبان‌گیری از دفتر',async()=>{await change({op:'backup'});hint('نسخهٔ پشتیبان در پوشهٔ پشتیبان‌ها ذخیره شد. هفت نسخهٔ آخر نگهداری می‌شوند.')})
+ if(!hosted){
+  btn(box,'ساخت فایل برای گوشی',async()=>{await change({op:'carry'});hint('فایل «دفتر-گوشی» روی صفحهٔ اصلی کامپیوتر (دسکتاپ) ساخته شد.')},'primary')
+  para(box,'همین فایل را به گوشی بفرستید و در «گوشی من» انتخابش کنید. حافظه و کارهای خصوصی شما داخلش است؛ به کسی ندهید.','sub')
+ }
 }
 const phases={planning:'طراحی مدیر',review:'بازبینی نقشه',running:'در حال اجرا',failed:'متوقف',waiting:'منتظر تأیید گزارش',done:'تأییدشده',cancelled:'لغوشده'}
 export function team(){

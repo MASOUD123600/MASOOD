@@ -19,7 +19,9 @@ const paths=[
 const icon=i=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+paths[i]+'"/></svg>'
 const pages=['دفتر','کارمندان','متخصص‌ها','تیم','مهارت‌ها','کارها','مغز','تنظیمات','خروجی‌ها']
 const status={ready:'آماده',queued:'در صف',paused:'متوقف',work:'در حال کار',walk:'قدم زدن',rest:'استراحت',chat:'گفتگو با همکار',error:'خطا',wait:'منتظر تأیید'}
-let sim,people=[],tags=[],fps=0,eco=true,frame,selected=null,sceneCount=0,request=0
+// نسخهٔ گوشی: یک بخش در عرض صفحه، با کارت کارمندها پایین صفحه
+const pocket=window.pocket&&matchMedia('(max-width:760px)').matches?window.pocket:null
+let sim,flat=false,people=[],tags=[],fps=0,eco=false,frame,selected=null,sceneCount=0,request=0
 function button(parent,html,fn,title='',cls=''){
  const e=document.createElement('button');e.innerHTML=html;e.onclick=fn;e.title=title;e.className=cls;parent.append(e);return e
 }
@@ -27,7 +29,7 @@ const tabs=pages.map((name,i)=>button($('nav'),icon(i===8?16:i)+name,()=>page(i)
 $('nav').insertBefore(tabs[8],tabs[6])
 const pick=[6,18,31].map(n=>button($('#picker span'),num(n),()=>load(n)))
 function active(i){tabs.forEach((b,j)=>b.classList.toggle('active',i===j))}
-function reset(){desk.clearView();panel.hidden=true;selected=null;active(0);sim?.focus()}
+function reset(){desk.clearView();panel.hidden=true;selected=null;active(0);if(pocket)pocket.home();else sim?.focus()}
 function openPanel(title,i=0){
  desk.clearView();active(i);panel.hidden=false;panel.innerHTML=''
  button(panel,icon(11),reset,'بستن','close')
@@ -99,7 +101,7 @@ function update(data,catalog){
  catalog.rooms.forEach((title,i)=>rooms[i].title=title)
  for(const p of people)p.manager=p.id===data.manager
  sim.receive(data.talk);sim.events(data.signals||[],people)
- usage=data;drawUI();notice.hidden=true
+ usage=data;drawUI();notice.hidden=true;pocket?.update(people,rooms,data)
 }
 function drawUI(){
  $('#picker').hidden=!sceneCount
@@ -191,12 +193,13 @@ export function renderedFrames(){return rendered}
 let raf,last=0,start=0,frames=0
 function animate(now){
  if(document.hidden)return
- if(now-last>=(eco?54:0)){
-  last=now;frame=sim.render(now/1000,people);rendered++;updateTags()
+ if(now-last>=(eco?54:pocket?30:0)){
+  last=now;frame=sim.render(now/1000,people);rendered++;updateTags();pocket?.frame(now)
   if(!start)start=now
   if(now-start>=1000){fps=Math.round(frames*1000/(now-start));frames=0;start=now
    slow=!eco&&fps<24?slow+1:0
-   if(slow>=4&&!suggested){
+   if(pocket){pocket.speed(fps)}
+   else if(slow>=4&&!suggested){
     suggested=true
     const hint=document.createElement('div');hint.id='hint';document.body.append(hint)
     hint.textContent='سرعت نمایش پایین است.'
@@ -209,15 +212,23 @@ function animate(now){
  raf=requestAnimationFrame(animate)
 }
 let press
-view.onpointerdown=e=>{view.setPointerCapture(e.pointerId);press={x:e.clientX,y:e.clientY,d:0}}
+const fingers=new Map()
+const spread=()=>{const [a,b]=[...fingers.values()];return [Math.hypot(a.x-b.x,a.y-b.y),(a.x+b.x)/2,(a.y+b.y)/2]}
+view.onpointerdown=e=>{fingers.set(e.pointerId,{x:e.offsetX,y:e.offsetY});if(fingers.size===2){view.setPointerCapture(e.pointerId);press=null;return}
+ view.setPointerCapture(e.pointerId);press={x:e.clientX,y:e.clientY,d:0}}
 view.onpointermove=e=>{
+ if(fingers.size===2&&fingers.has(e.pointerId)){
+  const [d,x,y]=spread();fingers.set(e.pointerId,{x:e.offsetX,y:e.offsetY});const [n,p,q]=spread()
+  sim.magnify(n/Math.max(1,d),p,q,true);sim.drag(p-x,q-y);return
+ }
  if(!press)return
  const x=e.clientX-press.x,y=e.clientY-press.y
  press.d+=Math.hypot(x,y);press.x=e.clientX;press.y=e.clientY
  if(press.d>4)sim.drag(x,y)
 }
-view.onpointercancel=()=>press=null
+view.onpointercancel=e=>{fingers.delete(e.pointerId);press=null}
 view.onpointerup=e=>{
+ fingers.delete(e.pointerId)
  const click=press&&press.d<=4;press=null;if(!click||!frame)return
  if(frame.zoom<.69){
   for(const p of plots){
@@ -252,13 +263,18 @@ button(controls,icon(0)+'نمای کل',reset,'نمای کل')
 button(controls,icon(0)+'نمای شهر',()=>{reset();sim.focus(0,0,.24)},'نمای شهر','cityBtn')
 button(controls,icon(10),async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{fail('نمای تمام‌صفحه در دسترس نیست.')}},'تمام‌صفحه')
 window.onkeydown=e=>{if(e.key==='Escape')reset()}
+// اگر گرافیک سه‌بعدی نبود، بقیهٔ دفتر باید کار کند
+const still=()=>Object.assign(Object.fromEntries(['receive','overview','events','resize','focus','drag','magnify','fit'].map(k=>[k,()=>{}])),{projects:()=>[],project:()=>[0,0]})
+try{sim=office(view)}catch(e){console.warn(e);flat=true;sim=still();document.body.classList.add('flat')}
+pocket?.start({sim,flat,person,hire,view})
 try{
- sim=office(view);sim.resize(true)
  button($('#newHire'),icon(9)+'استخدام کارمند',()=>hire(),'','primary')
  await desk.initDesk({open:openPanel,overview:()=>sim.overview(panel.offsetWidth),person,status,update,demo:()=>!!sceneCount})
  window.onresize=()=>sim.resize(eco)
- view.addEventListener('webglcontextlost',()=>fail('ارتباط با گرافیک قطع شد. صفحه را تازه‌سازی کنید.'))
- const tick=()=>{cancelAnimationFrame(raf);start=frames=0;if(!document.hidden)raf=requestAnimationFrame(animate)}
+ view.addEventListener('webglcontextlost',()=>fail('تصویر دفتر قطع شد؛ در حال برگرداندن…'))
+ view.addEventListener('webglcontextrestored',()=>notice.hidden=true)
+ const tick=()=>{cancelAnimationFrame(raf);start=frames=0;if(!document.hidden&&!flat)raf=requestAnimationFrame(animate)}
  document.onvisibilitychange=tick;tick()
  setInterval(()=>sceneCount&&fetch('/office/'+sceneCount,{headers:{'X-Daftar':'1'}}).catch(()=>fail('اتصال به دفتر قطع شد. برنامه را دوباره باز کنید.')),45000)
-}catch{fail('نمای سه‌بعدی باز نشد. پشتیبانی مرورگر از شتاب گرافیکی را بررسی کنید.')}
+ if(flat&&!pocket){notice.hidden=true;page(1)}
+}catch(e){fail(/[آ-ی]/.test(e.message)?e.message:'دفتر باز نشد. برنامه را ببندید و دوباره باز کنید.')}
