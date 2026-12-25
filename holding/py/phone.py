@@ -102,7 +102,7 @@ def step():
                 db.execute('UPDATE calls SET reserve=0 WHERE id=?',(item[1],))
                 db.execute("UPDATE jobs SET status='error',error='خطای داخلی در پردازش کار' WHERE id=? AND status='running'",(item[0]['id'],))
         return True
-    return store.film()
+    return store.film() or agent.briefs(store)
 
 def drawn():
     out=json.dumps(drawings,ensure_ascii=False);drawings.clear();return out

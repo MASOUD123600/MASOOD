@@ -1,5 +1,5 @@
 // فایل‌های برنامه پس از بار اول روی گوشی می‌مانند تا سریع باز شود
-const NAME='holding-e896e0a1db9e',ENGINE='holding-engine-0.29.0'
+const NAME='holding-b3732f0463a7',ENGINE='holding-engine-0.29.0'
 self.addEventListener('install',()=>self.skipWaiting())
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('holding-')&&n!==NAME&&n!==ENGINE).map(n=>caches.delete(n)))).then(()=>clients.claim())))
 self.addEventListener('fetch',e=>{

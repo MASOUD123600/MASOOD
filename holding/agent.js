@@ -50,27 +50,90 @@ function makers(parent,j){
  for(const [k,t,need] of [['read','بخوان','voice'],['cover','ساخت کاور','cover'],['voice','صدای گوینده','voice'],['video','ساخت ویدیو','video']])
   if(on[need])btn(bar,t,async()=>{await change({op:'make',id:j.id,kind:k});hint('سفارش به استودیو رفت. نتیجه همین‌جا می‌آید.')})
 }
-// یک خروجی کامل: متن، فایل‌ها، نمره و کارها
-function piece(parent,j,open=false){
- const m=S().metas[j.id],files=S().files.filter(f=>f.job===j.id)
- const el=add(parent,'<article class="job"></article>')
- add(el,'<div class="line"><b>'+esc(j.title)+'</b><span class="sub">'+esc(name(j.staff))+' · '+stages[j.status]+(m?.score!=null?(' · نمرهٔ بازبین '+num(m.score)+' از ۱۰'+(j.version>1?' پس از اصلاح':'')+(m.score<6&&j.status==='waiting'?' · ضعیف؛ بهتر است اصلاح شود':'')):'')+' · '+when(j.created)+'</span></div>')
- if(files.length){const g=add(el,'<div class="gallery"></div>');for(const f of files)player(g,f)}
- if(j.error)para(el,j.error,'warn')
- if(j.result){
-  const d=add(el,'<details'+(open?' open':'')+'><summary>'+esc(j.result.replace(/\s+/g,' ').slice(0,130))+'…</summary></details>')
-  output(d,j)
-  if(m?.web){const w=add(d,'<details><summary>آنچه از وب خوانده شد</summary></details>');para(w,m.web,'result').dir='auto'}
-  makers(el,j)
+// یکی دو خط ساده به جای متن بلند؛ تا خلاصهٔ کارمند برسد، اولین جملهٔ به‌دردبخور متن می‌آید
+function gist(j){
+ const m=S().metas[j.id];if(m?.brief)return m.brief
+ if(!j.result)return j.error||({queued:'در صف انجام است.',running:'همین حالا روی آن کار می‌کند…'}[j.status]||'هنوز نتیجه‌ای ندارد.')
+ const lines=j.result.split('\n').map(x=>x.replace(/[#*_|`]/g,'').trim()).filter(Boolean)
+ const pick=lines.find(x=>x.length>45&&!/^(\d|[۰-۹]|صحنه|زمان|Scene|Prompt)/i.test(x))||lines.slice(0,2).join(' ')
+ return pick.length>150?pick.slice(0,150).replace(/\s\S*$/,'')+'…':pick
+}
+// ساخت با گوگل هیچ‌وقت خودکار نیست: هر بار اجازه، و زدن دکمهٔ آخر با خود کاربر
+async function google(kind,text){
+ const [what,where,url]={image:['عکس','جمنای گوگل','https://gemini.google.com/app'],video:['ویدیو','ویدیوساز گوگل','https://labs.google/flow/about'],voice:['صدا','استودیوی گوگل','https://aistudio.google.com/generate-speech']}[kind]
+ if(!await ask('اجازه می‌دهید برای ساخت '+what+' از '+where+' استفاده شود؟ با «تأیید»، دستور کپی و صفحهٔ گوگل باز می‌شود؛ شما آن را بچسبانید و بفرستید. از سهمیهٔ حساب گوگل خودتان کم می‌شود. بدون شما چیزی ساخته نمی‌شود.'))return
+ try{await navigator.clipboard.writeText(text);hint('دستور کپی شد؛ در صفحهٔ گوگل بچسبانید.')}catch{hint('کپی خودکار نشد؛ دستور را از کادر بردارید.')}
+ window.open(url,'_blank','noopener')
+}
+function ideas(parent,j){
+ const m=S().metas[j.id],wait=S().files.find(f=>f.job===j.id&&f.kind==='idea'&&f.status!=='ready')
+ section(parent,'عکس و ویدیوی واقعی با گوگل')
+ let d=null;try{d=m?.idea?JSON.parse(m.idea):null}catch{}
+ if(!d){
+  if(wait&&wait.status!=='error')return para(parent,'در حال نوشتن دستور تصویر…','warn')
+  if(wait)para(parent,wait.error,'warn')
+  para(parent,'کارمند دستور آماده را می‌نویسد. ساختن عکس یا ویدیو فقط با اجازهٔ شما و در حساب گوگل خودتان انجام می‌شود.','sub')
+  btn(row(parent),'نوشتن دستور تصویر',async()=>{await change({op:'make',id:j.id,kind:'idea'});hint('در حال نوشتن…')});return
  }
- const bar=row(el)
+ for(const [k,t] of [['image','دستور عکس'],['video','دستور ویدیو']]){const e=add(parent,'<details><summary>'+t+'</summary></details>');para(e,d[k],'result').dir='auto'}
+ const bar=row(parent)
+ btn(bar,'🔐 ساخت عکس',()=>google('image',d.image));btn(bar,'🔐 ساخت ویدیو',()=>google('video',d.video));btn(bar,'🔐 ساخت صدا',()=>google('voice',j.result.slice(0,4000)))
+}
+// کارت هر کار: بسته، فقط عنوان و خلاصه؛ با زدن، خروجی‌ها و توضیح کامل
+function piece(parent,j,open=false){
+ const m=S().metas[j.id],files=S().files.filter(f=>f.job===j.id&&f.kind!=='idea'),ready=files.filter(f=>f.status==='ready')
+ const el=add(parent,'<article class="job work '+j.status+'"></article>')
+ const pic=ready.find(f=>f.kind==='cover')
+ const got=[...(j.result?['متن']:[]),...new Set(ready.map(f=>media[f.kind]))]
+ const top=add(el,'<button type="button" class="top" aria-expanded="false">'+(pic?'<img alt="" loading="lazy" src="'+mediaURL(pic.name)+'">':'')+
+  '<div><span class="flagline"><em>'+(j.status==='waiting'?'منتظر تأیید شما':stages[j.status])+'</em><time>'+esc(name(j.staff))+' · '+when(j.created)+'</time></span><b>'+esc(j.title)+'</b><p>'+esc(gist(j))+'</p>'+
+  '<span class="got">'+(got.length?'خروجی: '+got.join(' · '):'')+'<u></u></span></div></button>')
+ const body=add(el,'<div class="full" hidden></div>');let built=false
+ const show=on=>{
+  if(on&&!built){built=true;inside(body,j,m,files)}
+  body.hidden=!on;el.classList.toggle('open',on);top.ariaExpanded=on;top.querySelector('u').textContent=on?'بستن ▲':'دیدن کامل ▼'
+ }
+ top.querySelector('img')?.addEventListener('error',e=>e.target.remove())
+ top.onclick=()=>show(body.hidden);show(open);return el
+}
+function inside(el,j,m,files){
+ if(j.error)para(el,j.error,'warn')
+ if(j.feedback)para(el,'اصلاح خواسته‌شده: '+j.feedback,'sub')
+ if(files.length){section(el,'فایل‌های ساخته‌شده');const g=add(el,'<div class="gallery"></div>');for(const f of files)player(g,f)}
+ if(j.result){
+  section(el,'نتیجهٔ کامل');output(el,j)
+  if(m?.score!=null)para(el,'نمرهٔ بازبین '+num(m.score)+' از ۱۰'+(j.version>1?' پس از اصلاح':'')+(m.score<6&&j.status==='waiting'?' · ضعیف؛ بهتر است اصلاح شود':''),'sub')
+  if(m?.web){const w=add(el,'<details><summary>آنچه از وب خوانده شد</summary></details>');para(w,m.web,'result').dir='auto'}
+  section(el,'از این متن بساز');makers(el,j)
+  if(worker(j.staff)&&['waiting','done'].includes(j.status))ideas(el,j)
+ }
+ if(j.body){const w=add(el,'<details><summary>چه خواسته شده بود؟</summary></details>');para(w,j.body,'sub')}
+ const bar=row(el);bar.classList.add('verdict')
  if(j.status==='waiting'&&!j.mid){
   btn(bar,'تأیید',()=>change({op:'approve',id:j.id}),'primary')
   if(j.kind!=='outside')btn(bar,'اصلاح کن',async()=>{const feedback=await ask('چه چیزی اصلاح شود؟',true);if(feedback?.trim())await change({op:'redo',id:j.id,feedback})})
  }
  if(!j.mid&&['queued','running','waiting','error'].includes(j.status))btn(bar,j.status==='waiting'?'رد کن':'لغو',async()=>{if(await ask('این مورد کنار گذاشته شود؟'))await change({op:'cancel',id:j.id})},'danger')
  if(!j.mid&&['error','cancelled'].includes(j.status)&&worker(j.staff)&&j.kind!=='outside')btn(bar,'تلاش دوباره',()=>change({op:'retry',id:j.id}))
- return el
+}
+// کارهای یک بخش: اول آنچه منتظر شماست، بعد کارهای آماده
+function works(room){
+ screen(C().rooms[room],0)
+ const crew=()=>S().people.filter(p=>p.room===room)
+ const tiles=add(box,'<div class="tiles"></div>'),team=add(box,'<div class="chips"></div>')
+ para(box,'روی هر کادر بزنید تا نتیجهٔ کامل و فایل‌هایش باز شود.','sub')
+ const tabs=add(box,'<div class="chips"></div>'),list=add(box,'<div></div>'),draw=feed(list,'این بخش هنوز کاری با این وضعیت ندارد. روی نام یک کارمند بزنید و به او کار بدهید.')
+ let mode='all',mark=''
+ const sets={all:['همه',j=>j.status!=='cancelled'],wait:['منتظر تأیید',j=>j.status==='waiting'],done:['تأییدشده',j=>j.status==='done'],now:['در حال انجام',j=>['queued','running','error'].includes(j.status)]}
+ const buttons=Object.entries(sets).map(([k,[t]])=>[k,btn(tabs,t,()=>{mode=k;paint()})])
+ const paint=()=>{
+  const ids=crew().map(p=>p.id),mine=S().jobs.filter(j=>ids.includes(j.staff)&&['task','summary','part','outside'].includes(j.kind))
+  const t=[[mine.filter(sets.wait[1]).length,'منتظر تأیید شما'],[mine.filter(sets.done[1]).length,'تأییدشده'],[mine.filter(sets.now[1]).length,'در حال انجام']],k=JSON.stringify([t,crew().map(p=>[p.id,p.name,p.status])])
+  if(k!==mark){mark=k;tiles.innerHTML=t.map(([n,x])=>'<div><b>'+num(n)+'</b>'+x+'</div>').join('');team.replaceChildren();for(const p of crew())btn(team,p.name+' · '+h.status(p),()=>h.person(p));btn(team,'＋ استخدام',()=>h.hire(room))}
+  buttons.forEach(([k,b])=>b.classList.toggle('active',k===mode))
+  draw(mine.filter(sets[mode][1]).slice(0,40))
+ }
+ h.refresh(paint)
 }
 // فقط کارت‌های تغییرکرده دوباره ساخته می‌شوند تا پخش ویدیو قطع نشود
 function feed(parent,empty){
@@ -82,9 +145,9 @@ function feed(parent,empty){
   blank?.remove();blank=null
   for(const j of jobs){
    keep.add(j.id)
-   const key=JSON.stringify([j.status,j.version,j.error,j.result.length,S().metas[j.id],S().files.filter(f=>f.job===j.id),S().extra[j.staff]?.tools])
+   const key=JSON.stringify([j.status,j.version,j.error,j.result.length,S().metas[j.id],S().files.filter(f=>f.job===j.id),S().extra[j.staff]?.tools,j.feedback])
    let c=have.get(j.id)
-   if(!c||c.key!==key){const open=c?.el.querySelector('details')?.open;const el=piece(parent,j,open);c?.el.replaceWith(el);c={key,el};have.set(j.id,c)}
+   if(!c||c.key!==key){const open=c?.el.classList.contains('open');const el=piece(parent,j,open);c?.el.replaceWith(el);c={key,el};have.set(j.id,c)}
    if(prev?prev.nextSibling!==c.el:parent.firstChild!==c.el)prev?prev.after(c.el):parent.prepend(c.el)
    prev=c.el
   }
@@ -160,10 +223,10 @@ function outputs(filter={}){
   const all=s.jobs.filter(j=>['task','summary','outside'].includes(j.kind)&&j.status!=='cancelled')
   const has=(j,k)=>s.files.some(f=>f.job===j.id&&(f.kind===k||k==='voice'&&f.kind==='read'))
   shown=all.filter(j=>(!+who.value||j.staff===+who.value)&&(!+goal.value||s.metas[j.id]?.goal===+goal.value)&&(!q||(j.title+j.result).includes(q))&&
-   (!kind.value||(kind.value==='wait'?j.status==='waiting':kind.value==='text'?!s.files.some(f=>f.job===j.id):has(j,kind.value))))
+   (!kind.value||(kind.value==='wait'?j.status==='waiting':kind.value==='text'?!s.files.some(f=>f.job===j.id&&f.kind!=='idea'):has(j,kind.value))))
   const g=JSON.stringify(s.goals)
   if(g!==gmark){gmark=g;goalList(goals,s.goals,'هنوز هدفی ندارید. یک هدف بسازید تا کارمندها بدون فرمان شما کار کنند.')}
-  const t=[[all.filter(j=>j.status==='waiting').length,'منتظر تأیید شما'],[all.filter(j=>['queued','running'].includes(j.status)).length,'در حال ساخت'],[s.files.filter(f=>f.status==='ready').length,'صدا، کاور و ویدیو'],[s.goals.filter(g=>g.status==='active').length,'هدف فعال'],[s.requests,'درخواست امروز']]
+  const t=[[all.filter(j=>j.status==='waiting').length,'منتظر تأیید شما'],[all.filter(j=>['queued','running'].includes(j.status)).length,'در حال ساخت'],[s.files.filter(f=>f.status==='ready'&&f.kind!=='idea').length,'صدا، کاور و ویدیو'],[s.goals.filter(g=>g.status==='active').length,'هدف فعال'],[s.requests,'درخواست امروز']]
   if(mark!==t.join()){mark=t.join();top.innerHTML=t.map(([n,x])=>'<div><b>'+num(n)+'</b>'+x+'</div>').join('')}
   draw(shown.slice(0,limit));more.hidden=shown.length<=limit
  }
@@ -188,6 +251,7 @@ function detail(p,start=0){
  const jobs=k=>S().jobs.filter(j=>j.staff===id&&k.includes(j.kind))
  const views=[
  ()=>{ // نمای کلی
+  section(body,'آخرین کارهای او');const latest=feed(add(body,'<div></div>'),'هنوز کاری تحویل نداده است.')
   const tiles=add(body,'<div class="tiles"></div>')
   if(X().special.length||X().traits.length){section(body,'شخصیت و تخصص');const c=add(body,'<div class="chips still"></div>');for(const t of [...X().traits,...X().special])add(c,'<span>'+esc(t)+'</span>')}
   section(body,'کارهای آمادهٔ این متخصص')
@@ -201,7 +265,7 @@ function detail(p,start=0){
   }
   section(body,'زمان‌بندی‌های او');const timers=add(body,'<div></div>')
   section(body,'تازه‌ترین فعالیت');const ev=add(body,'<div></div>')
-  live=keyed(()=>[S().timers,S().events[0]?.id,A(),S().spent[id],X()],()=>{
+  const rest=keyed(()=>[S().timers,S().events[0]?.id,A(),S().spent[id],X()],()=>{
    const on=Object.values(X().tools).filter(Boolean).length
    tiles.innerHTML=[[num(A().used)+' از '+num(A().cap),'سهم امروز'],[num(on)+' از '+num(Object.keys(X().tools).length),'ابزار روشن'],[num(S().lessons.filter(l=>l.staff===id).length),'حافظه'],[num(S().knows.filter(k=>[0,id].includes(k.staff)).length),'منبع دانش'],[num(S().spent[id]?.[0]||0),'توکن امروز'],[X().handoff?esc(name(X().handoff)):'خود شما','گیرندهٔ خروجی']].map(([a,b])=>'<div><b>'+a+'</b>'+b+'</div>').join('')
    timers.replaceChildren()
@@ -209,6 +273,7 @@ function detail(p,start=0){
    for(const t of mine){const r=add(timers,'<article></article>');para(r,t.title+' · ساعت '+t.clock+(t.weekday<0?' هر روز':' هفتگی')+(t.paused?' · متوقف':''));const b=row(r);btn(b,t.paused?'ادامه':'توقف',()=>change({op:'toggleTimer',id:t.id}));btn(b,'حذف',async()=>{if(await ask('زمان‌بندی حذف شود؟'))await change({op:'deleteTimer',id:t.id})},'danger')}
    events(ev,6)
   })
+  live=()=>{rest();latest(jobs(['task','part','summary','outside']).filter(j=>j.status!=='cancelled').slice(0,3))}
  },
  ()=>{ // گفتگو
   para(body,'با او حرف بزنید. می‌توانید بگویید «هر روز ساعت ۸ درسم بده» یا «این را به یاد بسپار»؛ خودش ثبت می‌کند.')
@@ -359,5 +424,5 @@ function detail(p,start=0){
  })
  tab(start)
 }
-return {detail,outputs}
+return {detail,outputs,works,piece,feed}
 }

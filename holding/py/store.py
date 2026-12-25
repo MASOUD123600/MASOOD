@@ -329,6 +329,8 @@ class Store:
                     if j['kind']=='design':
                         answer=json.dumps(profile(json.loads(answer),db,True),ensure_ascii=False)
                     if j['kind']=='talk':answer=grow.record(db,j,answer)
+                    if j['version']>1 or j['result']:db.execute("UPDATE meta SET idea='' WHERE job=?",(j['id'],))
+                    if j['result'] and score is None:db.execute("UPDATE meta SET brief='' WHERE job=?",(j['id'],))
                     output=answer if j['kind'] in ('design','plan','talk') else plain(answer) or answer
                     state='waiting' if j['kind'] in ('task','summary') else 'done'
                     if j['kind']=='chat':output=agent.commands(db,j,output)
@@ -403,13 +405,13 @@ class Store:
             db.execute('UPDATE files SET status=?,name=?,error=? WHERE id=?',('ready' if name else 'error',name,error,f['id']))
             # نسخهٔ قبلی همین فایل از صفحه کنار می‌رود
             if name:db.execute("UPDATE files SET status='old' WHERE job=? AND kind=? AND id<? AND status IN ('ready','error')",(f['job'],f['kind'],f['id']))
-            if name:agent.log(db,f['staff'],dict(cover='کاور',voice='صدا',video='ویدیو',read='صدای متن')[f['kind']]+' «'+f['title'][:70]+'» ساخته شد.')
+            if name:agent.log(db,f['staff'],dict(cover='کاور',voice='صدا',video='ویدیو',read='صدای متن',idea='دستور تصویر')[f['kind']]+' «'+f['title'][:70]+'» ساخته شد.')
         return True
 
     def studio(self):
         while not self.stop.is_set():
             try:
-                if self.film():continue
+                if self.film() or agent.briefs(self):continue
             except Exception:pass
             self.stop.wait(2)
 

@@ -70,6 +70,7 @@ function page(i){
 function go(x,z,k=2.35){sim.focus(x,z,k,panel.offsetWidth/2)}
 function room(i){
  const r=rooms[i],arr=people.filter(p=>p.room===i)
+ if(!sceneCount){desk.works(i);selected=i;go(r.x,r.z);return}
  selected=i;openPanel(r.title);go(r.x,r.z)
  note(num(arr.length)+' کارمند ‌ · ‌ '+num(working(arr))+' کار در حال اجرا')
  list(arr);button(panel,icon(9)+'استخدام کارمند',()=>hire(i))
@@ -267,7 +268,7 @@ window.onkeydown=e=>{if(e.key==='Escape')reset()}
 // اگر گرافیک سه‌بعدی نبود، بقیهٔ دفتر باید کار کند
 const still=()=>Object.assign(Object.fromEntries(['receive','overview','events','resize','focus','drag','magnify','fit'].map(k=>[k,()=>{}])),{projects:()=>[],project:()=>[0,0]})
 try{sim=office(view)}catch(e){console.warn(e);flat=true;sim=still();document.body.classList.add('flat')}
-pocket?.start({sim,flat,person,hire,view})
+pocket?.start({sim,flat,person,hire,view,works:i=>room(i)})
 try{
  button($('#newHire'),icon(9)+'استخدام کارمند',()=>hire(),'','primary')
  await desk.initDesk({open:openPanel,overview:()=>sim.overview(panel.offsetWidth),person,status,update,demo:()=>!!sceneCount})

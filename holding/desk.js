@@ -232,10 +232,23 @@ export function wizard(seed={},step=0,edit=null){
  show(step)
 }
 
+// متن بلند را به تیتر، فهرست و بند کوتاه تبدیل می‌کند
+function rich(el,text){
+ const out=add(el,'<div class="result rich"></div>');let list=null
+ const lines=text.split('\n').filter(l=>l.trim())
+ for(const [i,raw] of lines.entries()){
+  const x=raw.replace(/\*\*|__|`/g,'').trim();if(!x)continue
+  // سرفصل شماره‌دار کوتاهی که زیرش توضیح آمده، تیتر است
+  const lead=/^[\d۰-۹]{1,2}[.)]\s/.test(x)&&x.length<50&&lines[i+1]&&!/^\s*[\d۰-۹]{1,2}[.)]\s/.test(lines[i+1])
+  const item=x.match(/^(?:[-•–▪✓*]|\d{1,2}[.)]|[۰-۹]{1,2}[.)])\s+(.+)/),head=x.match(/^#{1,4}\s*(.+)/)||(lead?[0,x.replace(/[:：]$/,'')]:null)||(!item&&x.length<60&&/[:：]$/.test(x)?[0,x.slice(0,-1)]:null)
+  if(head){list=null;const e=add(out,'<h4></h4>');e.textContent=head[1];e.dir='auto'}
+  else if(item){list??=add(out,'<ul></ul>');const e=add(list,'<li></li>');e.textContent=item[1];e.dir='auto'}
+  else{list=null;const e=add(out,'<p></p>');e.textContent=x;e.dir='auto'}
+ }
+}
 function output(el,j){
  if(j.titles)para(el,'یادداشت‌های مرجع ‌ · ‌ '+j.titles,'warn')
- const result=para(el,j.result,'result')
- result.dir='auto'
+ rich(el,j.result)
  const bar=row(el)
  if(j.status==='done'&&['task','summary'].includes(j.kind))btn(bar,'ذخیره در مغز',()=>brain({title:j.title,body:j.result,staff:j.staff}))
  btn(bar,'ورد',async()=>{
@@ -481,49 +494,19 @@ function mission(id){
  };refresh()
 }
 
-function task(parent,j){
- const el=add(parent,'<article class="job"></article>')
- const name=worker(j.staff)?.name||'کارمند پیشین'
- add(el,'<b>'+esc(j.title)+'</b> <span class="sub"> · '+esc(name)+' · نسخهٔ '+num(j.version)+'</span>')
- para(el,j.body)
- if(j.feedback)para(el,'درخواست اصلاح ‌ · ‌ '+j.feedback,'warn')
- if(j.error)para(el,j.error,'warn')
- if(j.status==='queued'&&j.due*1000>Date.now())para(el,'شروع مجدد پس از ساعت '+new Date(j.due*1000).toLocaleTimeString('fa-IR'),'warn')
- if(j.result){
-  if(!['done','waiting'].includes(j.status))para(el,'آخرین پاسخ قبلی')
-  output(el,j)
- }
- const bar=row(el)
- const action=(op,title,cls='')=>btn(bar,title,async()=>{
-  if(op==='cancel'&&!await ask('کار لغو شود؟ پاسخ درخواست ارسال‌شده کنار گذاشته می‌شود.'))return
-  const feedback=op==='redo'?await ask('چه چیزی اصلاح شود؟',true):undefined
-  if(op==='redo'&&!feedback?.trim())return
-  await change({op,id:j.id,feedback})
- },cls)
- if(j.status==='waiting'){
-  action('approve','تأیید','primary');action('redo','درخواست اصلاح')
- }
- if(['queued','running','waiting','error'].includes(j.status))action('cancel','لغو','danger')
- if(['error','cancelled'].includes(j.status)&&worker(j.staff))action('retry','تلاش دوباره')
-}
 export function board(){
  screen('تابلوی کارها',5)
- const list=add(box,'<div></div>')
- let last=''
+ para(box,'روی هر کادر بزنید تا نتیجهٔ کامل باز شود.','sub')
+ const groups=Object.entries(stages).sort(([a],[b])=>(b==='waiting')-(a==='waiting')).map(([key,title])=>{const head=add(box,'<h3></h3>'),list=add(box,'<div></div>');return {key,title,head,list,draw:more.feed(list,'')}})
  refresh=()=>{
   const jobs=state.jobs.filter(j=>j.kind==='task')
-  if(last===JSON.stringify(jobs))return
-  last=JSON.stringify(jobs)
-  list.replaceChildren()
-  for(const [key,title] of Object.entries(stages)){
-   const items=jobs.filter(j=>j.status===key)
-   if(key==='cancelled'&&!items.length)continue
-   add(list,'<h3>'+title+' ‌ · ‌ '+num(items.length)+'</h3>')
-   items.forEach(j=>task(list,j))
+  for(const g of groups){
+   const items=jobs.filter(j=>j.status===g.key);g.head.hidden=g.list.hidden=!items.length
+   g.head.textContent=g.title+' ‌ · ‌ '+num(items.length);if(items.length)g.draw(items.slice(0,40))
   }
  };refresh()
 }
-const more=pages({screen,add,btn,row,field,select,para,change,ask,output,task,worker,members,hint,num,esc,stages,modelName,colors,sync,staff,wizard,
- state:()=>state,cat:()=>cat,refresh:f=>{refresh=f;f()},status:a=>api.status[a.status],
+const more=pages({screen,add,btn,row,field,select,para,change,ask,output,worker,members,hint,num,esc,stages,modelName,colors,sync,staff,wizard,
+ state:()=>state,cat:()=>cat,refresh:f=>{refresh=f;f()},status:a=>api.status[a.status],person:p=>api.person(p),hire:i=>wizard({room:i}),
  post:async d=>{const r=await fetch('/api',{method:'POST',headers,body:JSON.stringify(d)});if(!r.ok)throw Error(await r.text());return r.blob()}})
-export const detail=more.detail,outputs=more.outputs
+export const detail=more.detail,outputs=more.outputs,works=more.works
